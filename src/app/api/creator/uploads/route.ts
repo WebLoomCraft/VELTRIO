@@ -4,5 +4,9 @@ import { rejectViewerUpload } from "@/lib/viewer-uploads";
 export const runtime = "nodejs";
 
 export async function POST() {
-  try { rejectViewerUpload(); } catch (error) { return apiError(error); }
+  try {
+    rejectViewerUpload();
+  } catch (error) {
+    return apiError(error);
+  }
 }

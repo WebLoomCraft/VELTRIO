@@ -16,7 +16,9 @@ const extensions: Record<string, { mime: string; kind: string }> = {
   ".webp": { mime: "image/webp", kind: "thumbnail" },
 };
 
-export async function ensureStorage() { await mkdir(STORAGE_DIR, { recursive: true, mode: 0o700 }); }
+export async function ensureStorage() {
+  await mkdir(STORAGE_DIR, { recursive: true, mode: 0o700 });
+}
 export function assetPath(key: string) {
   if (!/^[a-f0-9-]{36}\.(mp4|webm|jpg|jpeg|png|webp|part)$/.test(key)) throw new HttpError(400, "Invalid file key.");
   return path.join(/*turbopackIgnore: true*/ STORAGE_DIR, key);
@@ -24,24 +26,41 @@ export function assetPath(key: string) {
 export function validateUpload(filename: string, size: number, kind: string) {
   const ext = path.extname(filename).toLowerCase();
   const info = extensions[ext];
-  if (!info || info.kind !== kind) throw new HttpError(400, kind === "video" ? "Upload an MP4 or WebM video." : "Use a JPG, PNG or WebP thumbnail.");
+  if (!info || info.kind !== kind)
+    throw new HttpError(400, kind === "video" ? "Upload an MP4 or WebM video." : "Use a JPG, PNG or WebP thumbnail.");
   const max = kind === "video" ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
-  if (!Number.isSafeInteger(size) || size < 12 || size > max) throw new HttpError(400, kind === "video" ? "Videos must be between 12 bytes and 2 GB." : "Thumbnails must be smaller than 10 MB.");
+  if (!Number.isSafeInteger(size) || size < 12 || size > max)
+    throw new HttpError(
+      400,
+      kind === "video" ? "Videos must be between 12 bytes and 2 GB." : "Thumbnails must be smaller than 10 MB.",
+    );
   return { ext, ...info };
 }
-function hasValidSignature(bytes: Buffer, mime: string) {
-  return mime === "video/mp4" ? bytes.toString("ascii", 4, 8) === "ftyp"
-    : mime === "video/webm" ? bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
-    : mime === "image/jpeg" ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-    : mime === "image/png" ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-    : mime === "image/webp" ? bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP" : false;
+/** Exported so the magic-byte check can be unit tested directly. */
+export function hasValidSignature(bytes: Buffer, mime: string) {
+  return mime === "video/mp4"
+    ? bytes.toString("ascii", 4, 8) === "ftyp"
+    : mime === "video/webm"
+      ? bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
+      : mime === "image/jpeg"
+        ? bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+        : mime === "image/png"
+          ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+          : mime === "image/webp"
+            ? bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP"
+            : false;
 }
 
 export async function verifySignature(filename: string, mime: string) {
   const handle = await open(filename, "r");
   const bytes = Buffer.alloc(32);
-  try { await handle.read(bytes, 0, 32, 0); } finally { await handle.close(); }
-  if (!hasValidSignature(bytes, mime)) throw new HttpError(400, "The file contents do not match its extension. Upload a valid media file.");
+  try {
+    await handle.read(bytes, 0, 32, 0);
+  } finally {
+    await handle.close();
+  }
+  if (!hasValidSignature(bytes, mime))
+    throw new HttpError(400, "The file contents do not match its extension. Upload a valid media file.");
 }
 
 export async function verifyRemoteSignature(url: string, mime: string) {
@@ -60,12 +79,25 @@ export async function verifyRemoteSignature(url: string, mime: string) {
       length += chunk.byteLength;
       if (length >= 32) await reader.cancel();
     }
-  } finally { reader.releaseLock(); }
-  if (!hasValidSignature(Buffer.concat(chunks.map(chunk => Buffer.from(chunk)), length), mime)) throw new HttpError(400, "The file contents do not match its extension. Upload a valid media file.");
+  } finally {
+    reader.releaseLock();
+  }
+  if (
+    !hasValidSignature(
+      Buffer.concat(
+        chunks.map((chunk) => Buffer.from(chunk)),
+        length,
+      ),
+      mime,
+    )
+  )
+    throw new HttpError(400, "The file contents do not match its extension. Upload a valid media file.");
 }
 
 export async function removeAssetFile(key: string) {
-  await unlink(assetPath(key)).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
+  await unlink(assetPath(key)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== "ENOENT") throw error;
+  });
 }
 
 export async function removeStoredAsset(asset: { storageProvider?: string | null; storageKey: string }) {

@@ -10,8 +10,10 @@ async function get(path) {
 
 function redirectsTo(result, destination) {
   // Next may stream a redirect as a meta refresh instead of an HTTP 3xx.
-  return result.response.headers.get("location") === destination ||
-    result.html.includes(`http-equiv="refresh" content="1;url=${destination}"`);
+  return (
+    result.response.headers.get("location") === destination ||
+    result.html.includes(`http-equiv="refresh" content="1;url=${destination}"`)
+  );
 }
 
 for (const path of ["/account", "/privacy", "/adsense-setup"]) {
@@ -23,7 +25,13 @@ for (const path of ["/account", "/privacy", "/adsense-setup"]) {
   assert.doesNotMatch(html, /Creator studio|Upload your video|Start uploading/);
   assert.doesNotMatch(html, /href="\/admin(?:\/|"|\?)/, `${path} must not link to admin`);
 }
-for (const [path, destination] of [["/submit", "/browse"], ["/telegram-setup", "/browse"], ["/studio", "/my-list"], ["/studio/upload", "/my-list"], ["/admin", "/admin/login"]]) {
+for (const [path, destination] of [
+  ["/submit", "/browse"],
+  ["/telegram-setup", "/browse"],
+  ["/studio", "/my-list"],
+  ["/studio/upload", "/my-list"],
+  ["/admin", "/admin/login"],
+]) {
   assert.ok(redirectsTo(await get(path), destination), `${path} should redirect to ${destination}`);
 }
 const adminLogin = await get("/admin/login");

@@ -13,12 +13,22 @@ export function videoDetails(body: Record<string, unknown>) {
   if (!category) throw new HttpError(400, "Choose a category.");
   const status = body.status === "published" ? "published" : "draft";
   const rightsConfirmed = body.rightsConfirmed === true;
-  if (status === "published" && !rightsConfirmed) throw new HttpError(400, "Confirm that you have publishing rights and the video meets the content guidelines.");
-  return { title, description, categorySlug: category.slug, categoryName: category.name, status, rightsConfirmed, isFeatured: body.isFeatured === true };
+  if (status === "published" && !rightsConfirmed)
+    throw new HttpError(400, "Confirm that you have publishing rights and the video meets the content guidelines.");
+  return {
+    title,
+    description,
+    categorySlug: category.slug,
+    categoryName: category.name,
+    status,
+    rightsConfirmed,
+    isFeatured: body.isFeatured === true,
+  };
 }
 export async function readyAsset(id: unknown, kind: string, adminId: number) {
   if (typeof id !== "string") throw new HttpError(400, `Upload a ${kind} first.`);
   const [asset] = await db.select().from(mediaAssets).where(eq(mediaAssets.id, id)).limit(1);
-  if (!asset || asset.adminId !== adminId || asset.kind !== kind || asset.status !== "ready") throw new HttpError(400, `The ${kind} upload is incomplete or invalid.`);
+  if (!asset || asset.adminId !== adminId || asset.kind !== kind || asset.status !== "ready")
+    throw new HttpError(400, `The ${kind} upload is incomplete or invalid.`);
   return asset;
 }

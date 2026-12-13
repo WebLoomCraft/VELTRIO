@@ -22,15 +22,30 @@ export async function POST(request: Request) {
     const info = validateUpload(filename, size, String(body.kind));
     const id = randomUUID();
     await ensureStorage();
-    await db.transaction(async tx => {
+    await db.transaction(async (tx) => {
       // Serialize storage reservations, including uploads from different admin tabs/processes.
       await tx.execute(sql`select pg_advisory_xact_lock(6577201)`);
       const [usage] = await tx.select({ total: sql<number>`coalesce(sum(${mediaAssets.size}), 0)` }).from(mediaAssets);
-      if (Number(usage.total) + size > STORAGE_QUOTA) throw new HttpError(413, "The server storage allowance is full. Delete unused uploads or increase UPLOAD_STORAGE_GB.");
+      if (Number(usage.total) + size > STORAGE_QUOTA)
+        throw new HttpError(
+          413,
+          "The server storage allowance is full. Delete unused uploads or increase UPLOAD_STORAGE_GB.",
+        );
       await writeFile(assetPath(`${id}.part`), new Uint8Array(), { flag: "wx", mode: 0o600 });
       createdPart = `${id}.part`;
-      await tx.insert(mediaAssets).values({ id, adminId: admin.id, kind: info.kind, filename, storageKey: `${id}${info.ext}`, mimeType: info.mime, size });
+      await tx.insert(mediaAssets).values({
+        id,
+        adminId: admin.id,
+        kind: info.kind,
+        filename,
+        storageKey: `${id}${info.ext}`,
+        mimeType: info.mime,
+        size,
+      });
     });
     return NextResponse.json({ id, chunkSize: CHUNK_SIZE, received: 0 });
-  } catch (error) { if (createdPart) await removeAssetFile(createdPart).catch(() => {}); return apiError(error); }
+  } catch (error) {
+    if (createdPart) await removeAssetFile(createdPart).catch(() => {});
+    return apiError(error);
+  }
 }

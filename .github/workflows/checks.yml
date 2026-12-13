@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # The build compiles without connecting to a production database or auth service.
+      # The build compiles without connecting to a production database or auth
+      # service. These are deliberately unreachable dummy values.
       DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
       DATABASE_URL_POOLED: postgresql://test:test@127.0.0.1:5432/test
       NEON_AUTH_BASE_URL: https://example.invalid

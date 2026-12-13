@@ -1,8 +1,13 @@
 node_modules/
 .next/
+# Ignore every environment file, including .env.production / .env.development
+# variants that Next.js and Vercel tooling create. Never commit real secrets.
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+# Test fixtures contain no credentials (see the file header) and are required
+# for `npm run test:unit` to boot modules that read configuration on import.
+!.env.test
 .data/
 *.tsbuildinfo
 playwright-report/

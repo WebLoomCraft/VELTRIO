@@ -21,10 +21,14 @@ export async function pullAccountProgress(slug: string): Promise<number | null> 
     if (!Number.isFinite(position) || position < 5) return null;
     const key = `watch-progress:${slug}`;
     let existing: string | null = null;
-    try { existing = localStorage.getItem(key); } catch { return position; }
+    try {
+      existing = localStorage.getItem(key);
+    } catch {
+      return position;
+    }
     if (existing !== null) return null;
     writeLocalStorage(key, String(Math.floor(position)));
-    const list = parseSavedSlugs(localStorage.getItem("vh-continue-watching")).filter(value => value !== slug);
+    const list = parseSavedSlugs(localStorage.getItem("vh-continue-watching")).filter((value) => value !== slug);
     writeLocalStorage("vh-continue-watching", JSON.stringify([slug, ...list].slice(0, 100)));
     return position;
   } catch {

@@ -17,7 +17,9 @@ import { shouldRunMigrations } from "./migration-policy";
 
 async function main() {
   if (!shouldRunMigrations(process.env)) {
-    console.log("Preview migrations skipped. Configure a separate preview database before opting in; runtime database access is not isolated by this setting.");
+    console.log(
+      "Preview migrations skipped. Configure a separate preview database before opting in; runtime database access is not isolated by this setting.",
+    );
     return;
   }
   const url = process.env.DATABASE_URL;
@@ -41,12 +43,16 @@ async function main() {
     const latest = journal.entries.at(-1);
     if (!latest) throw new Error("Migration journal is empty; schema cannot be verified.");
     const problems = await auditSnapshot(client, readSnapshot(latest.tag));
-    if (problems.length) throw new Error(`Database schema does not match the latest migration:\n${problems.join("\n")}`);
+    if (problems.length)
+      throw new Error(`Database schema does not match the latest migration:\n${problems.join("\n")}`);
     console.log("Database migrations and schema audit are up to date.");
   } finally {
     if (client) {
-      try { if (locked) await client.query("select pg_advisory_unlock(6577202)"); }
-      finally { client.release(); }
+      try {
+        if (locked) await client.query("select pg_advisory_unlock(6577202)");
+      } finally {
+        client.release();
+      }
     }
     await pool.end();
   }
@@ -81,7 +87,7 @@ async function baselineIfSchemaAlreadyExists(pool: PoolClient) {
   const hash = createHash("sha256").update(sqlText).digest("hex");
   await pool.query("create schema if not exists drizzle");
   await pool.query(
-    "create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)"
+    "create table if not exists drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)",
   );
   await pool.query("insert into drizzle.__drizzle_migrations (hash, created_at) values ($1, $2)", [hash, first.when]);
   console.log("Existing schema detected; baselined the initial migration.");

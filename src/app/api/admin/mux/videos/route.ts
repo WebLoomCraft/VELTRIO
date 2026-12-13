@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const body = await jsonBody(request);
     const title = cleanText(body.title, 160);
     const description = cleanText(body.description, 5000);
-    const category = CATEGORIES.find(item => item.slug === body.categorySlug);
+    const category = CATEGORIES.find((item) => item.slug === body.categorySlug);
     const status = body.status === "published" ? "published" : "draft";
     if (title.length < 3) throw new HttpError(400, "Add a title of at least 3 characters.");
     if (!category) throw new HttpError(400, "Choose a category.");
@@ -32,5 +32,7 @@ export async function POST(request: Request) {
       { title, description, categorySlug: category.slug, categoryName: category.name, status, rightsConfirmed: true },
     );
     return NextResponse.json(result, { status: result.created ? 201 : 200 });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }

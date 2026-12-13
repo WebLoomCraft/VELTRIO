@@ -4,7 +4,20 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { admins, adminSessions, authAttempts } from "@/db/schema";
 import { ADMIN_EMAIL } from "@/lib/admin-shared";
-import { ADMIN_COOKIE, EMBEDDED_ADMIN_COOKIE, getAdmin, ensureAdmin, attachSession, clearSession, hashPassword, hashToken, isSessionToken, throttle, validatePassword, verifyPassword } from "@/lib/admin-auth";
+import {
+  ADMIN_COOKIE,
+  EMBEDDED_ADMIN_COOKIE,
+  getAdmin,
+  ensureAdmin,
+  attachSession,
+  clearSession,
+  hashPassword,
+  hashToken,
+  isSessionToken,
+  throttle,
+  validatePassword,
+  verifyPassword,
+} from "@/lib/admin-auth";
 import { assertSameOrigin, jsonBody, apiError, HttpError } from "@/lib/http";
 
 export const runtime = "nodejs";
@@ -14,7 +27,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ act
   try {
     const admin = await getAdmin();
     return NextResponse.json({ authenticated: Boolean(admin) }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }
 export async function POST(request: Request, { params }: { params: Promise<{ action: string }> }) {
   try {
@@ -32,7 +47,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
     const attempt = await throttle(request, action);
     const body = await jsonBody(request);
     const admin = await ensureAdmin();
-    const email = String(body.email || "").trim().toLowerCase();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
     if (action === "login") {
       const password = typeof body.password === "string" ? body.password.slice(0, 129) : "";
       const valid = await verifyPassword(password, admin.passwordHash);
@@ -43,10 +60,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
       // The preview's HTTPS reverse proxy may forward internally over HTTP. The
       // Origin was already checked against Host above, so it reflects the real browser origin.
       const browserOrigin = request.headers.get("origin");
-      if (embedded && (!browserOrigin || new URL(browserOrigin).protocol !== "https:")) throw new HttpError(400, "Embedded login requires a secure HTTPS connection. Open the admin page directly instead.");
-      return attachSession(NextResponse.json({ ok: true, mustChangePassword: admin.mustChangePassword }), admin.id, embedded);
+      if (embedded && (!browserOrigin || new URL(browserOrigin).protocol !== "https:"))
+        throw new HttpError(
+          400,
+          "Embedded login requires a secure HTTPS connection. Open the admin page directly instead.",
+        );
+      return attachSession(
+        NextResponse.json({ ok: true, mustChangePassword: admin.mustChangePassword }),
+        admin.id,
+        embedded,
+      );
     }
-    const code = String(body.recoveryCode || "").trim().slice(0, 128);
+    const code = String(body.recoveryCode || "")
+      .trim()
+      .slice(0, 128);
     const valid = admin.recoveryHash ? await verifyPassword(code, admin.recoveryHash) : false;
     if (!valid || email !== ADMIN_EMAIL) throw new HttpError(401, "The email or recovery code is incorrect.");
     const password = validatePassword(body.newPassword);
@@ -54,11 +81,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ act
     const hash = await hashPassword(password);
     await db.transaction(async (tx) => {
       const [locked] = await tx.select().from(admins).where(eq(admins.id, admin.id)).for("update");
-      if (!locked.recoveryHash || locked.recoveryHash !== admin.recoveryHash) throw new HttpError(409, "This recovery code has already been used.");
-      await tx.update(admins).set({ passwordHash: hash, recoveryHash: null, mustChangePassword: false, passwordChangedAt: new Date() }).where(eq(admins.id, admin.id));
+      if (!locked.recoveryHash || locked.recoveryHash !== admin.recoveryHash)
+        throw new HttpError(409, "This recovery code has already been used.");
+      await tx
+        .update(admins)
+        .set({ passwordHash: hash, recoveryHash: null, mustChangePassword: false, passwordChangedAt: new Date() })
+        .where(eq(admins.id, admin.id));
       await tx.delete(adminSessions).where(eq(adminSessions.adminId, admin.id));
     });
     await db.delete(authAttempts).where(eq(authAttempts.id, attempt));
-    return clearSession(NextResponse.json({ ok: true, message: "Password reset. Sign in with your new password. Generate a new recovery code in Settings." }));
-  } catch (error) { return apiError(error); }
+    return clearSession(
+      NextResponse.json({
+        ok: true,
+        message: "Password reset. Sign in with your new password. Generate a new recovery code in Settings.",
+      }),
+    );
+  } catch (error) {
+    return apiError(error);
+  }
 }

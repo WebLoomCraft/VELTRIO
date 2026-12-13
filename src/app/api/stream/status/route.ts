@@ -16,11 +16,14 @@ export async function GET(request: Request) {
   if (new URL(request.url).searchParams.has("deep")) {
     return NextResponse.json(await probeMuxCredentials(), { headers: { "Cache-Control": "no-store" } });
   }
-  return NextResponse.json({
-    streaming: isMuxEnabled(),
-    provider: config ? "mux" : "none",
-    signedPlayback: !!(config?.playbackSigningKeyId && config?.playbackPrivateKey),
-    webhook: !!config?.webhookSecret,
-    maxResolution: config?.maxResolution || null,
-  }, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } });
+  return NextResponse.json(
+    {
+      streaming: isMuxEnabled(),
+      provider: config ? "mux" : "none",
+      signedPlayback: !!(config?.playbackSigningKeyId && config?.playbackPrivateKey),
+      webhook: !!config?.webhookSecret,
+      maxResolution: config?.maxResolution || null,
+    },
+    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" } },
+  );
 }

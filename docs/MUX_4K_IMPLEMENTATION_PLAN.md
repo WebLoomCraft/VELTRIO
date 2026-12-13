@@ -1,24 +1,36 @@
 # VELTRIO Mux 4K pipeline — implementation plan
 
-Status: **implemented and enabled for creator uploads**. Direct resumable uploads, webhook verification, signed-playback support, poster proxying and asset deletion are wired to `/studio/upload` and the video player. Migration `0006` is applied. The Mux environment still holds no assets, so no paid usage has been incurred yet; the first real upload will create one. The legacy local/Blob uploader remains available as a fallback when Mux is not configured.
+Status: **implemented and wired to the admin studio**. Direct resumable uploads,
+webhook verification, signed-playback support, poster proxying and asset deletion
+are live at `/admin/upload`. Migrations `0006`–`0010` are applied. The legacy
+local/Blob uploader remains available as a fallback when Mux is not configured.
+
+> **Scope change.** Viewer and creator self-serve uploads were removed from the
+> product. Every `/api/creator/*`, `/api/mux/uploads*` and `/studio/upload` route
+> now returns `410 Gone` through `src/lib/viewer-uploads.ts`, `/studio` redirects
+> to My List, and only the single fixed admin account can publish. The target
+> flow and the "creator upload" wording below are retained as the original
+> design record; read them as describing the **admin studio** journey. Anything
+> that implies public creator signup, per-account quotas for ordinary users, or
+> a creator moderation gate is historical, not current behaviour.
 
 ## Goals and constraints
 
-Use Mux for direct resumable uploads, asynchronous processing and adaptive HLS playback. Keep Vercel/Next.js, Neon Auth and the existing PostgreSQL database; preserve existing videos and the separate fixed admin account. Creator uploads are gated by Neon Auth sign-in, per-account quotas, ownership checks and rights confirmation; private playback and webhook-driven asset updates remain opt-in through environment variables. The default maximum resolution is 1080p; 4K (`2160p`) is an explicit operator choice because it can raise costs. Even when 4K is selected, the UI must show it only if Mux reports that an actual 4K rendition is available for that asset and the device can play it.
+Use Mux for direct resumable uploads, asynchronous processing and adaptive HLS playback. Keep Vercel/Next.js, Neon Auth and the existing PostgreSQL database; preserve existing videos and the separate fixed admin account. Studio uploads are gated by the admin session, per-owner quotas, ownership checks and rights confirmation; private playback and webhook-driven asset updates remain opt-in through environment variables. The default maximum resolution is 1080p; 4K (`2160p`) is an explicit operator choice because it can raise costs. Even when 4K is selected, the UI must show it only if Mux reports that an actual 4K rendition is available for that asset and the device can play it.
 
 ## Target flow
 
 ```text
-creator browser --authenticated metadata--> VELTRIO /api/creator/...
+admin browser ---authenticated metadata--> VELTRIO /api/admin/mux/...
        |                                       | reserve quota + create owned draft/job
        |<-- one-use direct upload URL ---------+ Mux Video API (signed playback)
        |-- resumable chunks ------------------> Mux (no video bytes via Vercel)
        |                                       |
        |              signed, verified webhook | processing / failure / ready
        |                                       v
-       +-- owner polls job status <-------- PostgreSQL job + moderated draft
+       +-- studio polls job status <-------- PostgreSQL upload record + draft
                                                |
-moderator approves + owner requests publish --> publication transaction
+publisher confirms rights and requests publish -> publication transaction
                                                |
 viewer <-- Mux HLS manifest / segments <-- short-lived signed playback token
 ```
@@ -39,7 +51,7 @@ A signed playback ID does not itself confer access. Server-issued, short-lived p
 
 ## Proposed configuration (all server-only unless stated)
 
-- `MUX_ENABLED`: `true` enables streaming in the creator studio. Setting it to `false` hard-disables Mux even when credentials exist, and the studio falls back to the legacy local uploader. `MUX_TOKEN_ID` + `MUX_TOKEN_SECRET` are still required; without them the pipeline stays off.
+- `MUX_ENABLED`: `true` enables streaming in the publisher studio. Setting it to `false` hard-disables Mux even when credentials exist, and the studio falls back to the legacy local uploader. `MUX_TOKEN_ID` + `MUX_TOKEN_SECRET` are still required; without them the pipeline stays off.
 - `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`: Mux API credentials with the minimum available privileges, never browser-exposed.
 - `MUX_WEBHOOK_SECRET`: signature-verification secret for the matching Mux environment.
 - `MUX_PLAYBACK_SIGNING_KEY_ID`, `MUX_PLAYBACK_PRIVATE_KEY`: signing credentials used to generate authorized playback/image tokens; store as sensitive environment secrets. The private key must never appear in a public variable.

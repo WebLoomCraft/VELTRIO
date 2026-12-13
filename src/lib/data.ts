@@ -1,17 +1,61 @@
 export type Video = {
-  id: number; title: string; slug: string; description: string; thumbnail: string; duration: string;
-  views: number; likes: number; category: string; categorySlug: string; creator?: string; tags?: string[];
-  isFeatured?: boolean; publishedAt: string; videoUrl?: string | null;
-  muxPlaybackId?: string | null; muxStatus?: string | null; durationSeconds?: number | null;
+  id: number;
+  title: string;
+  slug: string;
+  description: string;
+  thumbnail: string;
+  duration: string;
+  views: number;
+  likes: number;
+  category: string;
+  categorySlug: string;
+  creator?: string;
+  tags?: string[];
+  isFeatured?: boolean;
+  publishedAt: string;
+  videoUrl?: string | null;
+  muxPlaybackId?: string | null;
+  muxStatus?: string | null;
+  durationSeconds?: number | null;
 };
 
 export const CATEGORIES = [
-  { name: "Short films", slug: "short-films", description: "Small running times. Big ideas.", thumbnail: "/images/veltrio-landscape.jpg" },
-  { name: "Travel & adventure", slug: "travel-adventure", description: "A new perspective, somewhere new.", thumbnail: "/images/veltrio-landscape.jpg" },
-  { name: "Music & live", slug: "music-live", description: "Turn it up. Feel every moment.", thumbnail: "/images/veltrio-landscape.jpg" },
-  { name: "Life & culture", slug: "life-culture", description: "Extraordinary stories from everyday life.", thumbnail: "/images/veltrio-landscape.jpg" },
-  { name: "Creative & design", slug: "creative-design", description: "A little inspiration goes a long way.", thumbnail: "/images/veltrio-landscape.jpg" },
-  { name: "Learning", slug: "learning", description: "Follow your curiosity.", thumbnail: "/images/veltrio-landscape.jpg" },
+  {
+    name: "Short films",
+    slug: "short-films",
+    description: "Small running times. Big ideas.",
+    thumbnail: "/images/veltrio-landscape.jpg",
+  },
+  {
+    name: "Travel & adventure",
+    slug: "travel-adventure",
+    description: "A new perspective, somewhere new.",
+    thumbnail: "/images/veltrio-landscape.jpg",
+  },
+  {
+    name: "Music & live",
+    slug: "music-live",
+    description: "Turn it up. Feel every moment.",
+    thumbnail: "/images/veltrio-landscape.jpg",
+  },
+  {
+    name: "Life & culture",
+    slug: "life-culture",
+    description: "Extraordinary stories from everyday life.",
+    thumbnail: "/images/veltrio-landscape.jpg",
+  },
+  {
+    name: "Creative & design",
+    slug: "creative-design",
+    description: "A little inspiration goes a long way.",
+    thumbnail: "/images/veltrio-landscape.jpg",
+  },
+  {
+    name: "Learning",
+    slug: "learning",
+    description: "Follow your curiosity.",
+    thumbnail: "/images/veltrio-landscape.jpg",
+  },
 ];
 // The library is populated exclusively by direct admin uploads. No external/demo videos.
 export function formatViews(n: number) {

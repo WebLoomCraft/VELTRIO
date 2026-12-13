@@ -5,5 +5,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   try {
     assertSameOrigin(request);
     return await countEngagement(request, (await params).slug, "like");
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }

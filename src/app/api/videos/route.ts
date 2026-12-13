@@ -13,13 +13,22 @@ export async function GET(request: Request) {
     const sort = sortParam === "popular" ? "popular" : sortParam === "duration" ? "duration" : "newest";
     const rawLimit = Number(params.get("limit") || 24);
     const rawOffset = Number(params.get("offset") || 0);
-    if (!Number.isSafeInteger(rawLimit) || !Number.isSafeInteger(rawOffset) || rawLimit < 1 || rawOffset < 0) throw new HttpError(400, "Invalid catalog pagination.");
+    if (!Number.isSafeInteger(rawLimit) || !Number.isSafeInteger(rawOffset) || rawLimit < 1 || rawOffset < 0)
+      throw new HttpError(400, "Invalid catalog pagination.");
     const limit = Math.min(rawLimit, 48);
     const offset = rawOffset;
     const options = { query, category, sort } as const;
-    const [videos, total] = await Promise.all([getPublicVideos({ ...options, limit, offset }), getPublicVideoCount(options)]);
-    return NextResponse.json({ videos, total, hasMore: offset + videos.length < total }, {
-      headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" },
-    });
-  } catch (error) { return apiError(error); }
+    const [videos, total] = await Promise.all([
+      getPublicVideos({ ...options, limit, offset }),
+      getPublicVideoCount(options),
+    ]);
+    return NextResponse.json(
+      { videos, total, hasMore: offset + videos.length < total },
+      {
+        headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" },
+      },
+    );
+  } catch (error) {
+    return apiError(error);
+  }
 }

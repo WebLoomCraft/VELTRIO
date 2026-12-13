@@ -16,4 +16,6 @@ const run = spawnSync(process.execPath, ["--import", "tsx", "scripts/db-migrate.
 });
 assert.equal(run.status, 0, run.stderr);
 assert.match(run.stdout, /Preview migrations skipped/);
-console.log("PASS: preview migrations require an explicit isolation opt-in; production and local behavior remain unchanged.");
+console.log(
+  "PASS: preview migrations require an explicit isolation opt-in; production and local behavior remain unchanged.",
+);

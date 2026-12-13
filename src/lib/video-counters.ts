@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { videos } from "@/db/schema";
-import { hashToken, throttle } from "./admin-auth";
+import { hashToken, releaseThrottle, throttle } from "./admin-auth";
 import { HttpError } from "./http";
 import { publishedUpload } from "./video-store";
 
@@ -20,12 +20,19 @@ export async function countEngagement(request: Request, slug: string, kind: "lik
     if (!video) throw new HttpError(404, "Video not found.");
     return NextResponse.json({ ok: true, likes: video.value || 0 });
   }
-  if (kind === "like") await throttle(request, "likes");
-  const [video] = await db.update(videos)
-    .set(kind === "like" ? { likes: sql`coalesce(${videos.likes}, 0) + 1` } : { views: sql`coalesce(${videos.views}, 0) + 1` })
+  // Only a successful like clears its bucket; a rejected one keeps counting.
+  const attempt = kind === "like" ? await throttle(request, "likes") : null;
+  const [video] = await db
+    .update(videos)
+    .set(
+      kind === "like"
+        ? { likes: sql`coalesce(${videos.likes}, 0) + 1` }
+        : { views: sql`coalesce(${videos.views}, 0) + 1` },
+    )
     .where(publishedUpload(slug))
     .returning({ value: column });
   if (!video) throw new HttpError(404, "Video not found.");
+  if (attempt) await releaseThrottle(attempt);
   const response = NextResponse.json(kind === "like" ? { ok: true, likes: video.value || 0 } : { ok: true });
   response.cookies.set(cookieName, "1", {
     httpOnly: true,

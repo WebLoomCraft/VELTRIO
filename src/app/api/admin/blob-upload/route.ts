@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    if (process.env.STORAGE_PROVIDER !== "vercel_blob" || !process.env.BLOB_READ_WRITE_TOKEN) throw new HttpError(503, "Durable blob storage is not configured.");
-    const body = await request.json() as HandleUploadBody;
+    if (process.env.STORAGE_PROVIDER !== "vercel_blob" || !process.env.BLOB_READ_WRITE_TOKEN)
+      throw new HttpError(503, "Durable blob storage is not configured.");
+    const body = (await request.json()) as HandleUploadBody;
     if (body.type === "blob.generate-client-token") assertSameOrigin(request);
 
     const result = await handleUpload({
@@ -21,7 +22,11 @@ export async function POST(request: Request) {
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const admin = await requireAdmin();
         let payload: { filename?: unknown; size?: unknown; kind?: unknown } = {};
-        try { payload = JSON.parse(clientPayload || "{}"); } catch { throw new HttpError(400, "Invalid upload metadata."); }
+        try {
+          payload = JSON.parse(clientPayload || "{}");
+        } catch {
+          throw new HttpError(400, "Invalid upload metadata.");
+        }
         const filename = path.basename(String(payload.filename || "")).slice(0, 250);
         const size = Number(payload.size);
         const kind = String(payload.kind || "");
@@ -38,5 +43,7 @@ export async function POST(request: Request) {
       },
     });
     return NextResponse.json(result);
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }
