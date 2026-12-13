@@ -4,10 +4,14 @@ export const CHUNK_SIZE = 4 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"];
+
 export function formatBytes(bytes: number) {
-  if (!bytes) return "0 B";
-  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), 3);
-  return `${(bytes / 1024 ** index).toFixed(index > 0 ? 1 : 0)} ${["B", "KB", "MB", "GB"][index]}`;
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  // Clamp to the last known unit rather than the last four, so a very large
+  // quota reads "5.0 TB" instead of "5120.0 GB".
+  const index = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), BYTE_UNITS.length - 1);
+  return `${(bytes / 1024 ** index).toFixed(index > 0 ? 1 : 0)} ${BYTE_UNITS[index]}`;
 }
 
 export type AdminVideo = {

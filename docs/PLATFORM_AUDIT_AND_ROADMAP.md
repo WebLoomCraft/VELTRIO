@@ -5,11 +5,11 @@ Audit baseline: 2026-11-05, commit `d3245ae35d27b33c39b51b4868f107e1a32b7b66`. T
 ## Existing architecture
 
 - **Web/API:** Next.js 16 App Router, React 19, TypeScript, server-rendered pages and route handlers. Dark/light/system themes and mobile layouts are already present.
-- **Data:** Neon-compatible PostgreSQL with Drizzle ORM and migrations `0000`–`0005`. Runtime prefers a pooled connection; migrations use a direct connection. Schema includes videos, media, fixed admin and sessions, moderation inbox, first-party events and page views. Neon Auth owns regular-user identities separately; there is no account-linked creator-profile relation.
+- **Data:** Neon-compatible PostgreSQL with Drizzle ORM and migrations `0000`–`0010`. Runtime prefers a pooled connection; migrations use a direct connection. Schema includes videos, media, fixed admin and sessions, moderation inbox, first-party events and page views. Neon Auth owns regular-user identities separately; there is no account-linked creator-profile relation.
 - **Accounts:** Neon Auth / Better Auth for users, separate fixed administrator with scrypt passwords, hashed session tokens, HTTP-only cookies, recovery code and database-backed throttling. Live signup, verification, password reset and persistence were not exercised in this audit.
-- **Media:** Admin supports persistent local chunks or direct Vercel Blob client uploads. Creator uploads support persistent local storage only and are intentionally blocked on Vercel. Blob uses publicly discoverable object URLs; the media proxy cannot make them private. There is no transcoding worker, rendition manifest, adaptive streaming or processing queue.
+- **Media:** Admin supports persistent local chunks, direct Vercel Blob client uploads, or Mux streaming. Viewer and creator self-serve uploads were retired; every creator route returns `410 Gone`. Blob uses publicly discoverable object URLs; the media proxy cannot make them private. Mux supplies asynchronous transcoding, HLS rendition manifests, adaptive streaming and webhook-driven processing state for streamed titles; locally stored files are still served as progressive downloads with no transcode step.
 - **Playback:** Native HTML video and range-based `/api/media/[id]`. Native controls, playback-speed selection, picture-in-picture, keyboard shortcuts, local resume/history and optional first-party pre-roll exist. Actual browser/codec support determines playback. No 4K, HLS/DASH or quality-selection guarantee.
-- **Deployment:** Vercel project `video-hub` builds `main` using `npm run db:migrate && npm run build`. The most recent production deployment was READY and promoted to `https://veltrio-new.vercel.app`. Build configuration advertises database variables for production, preview and development together. Values were not decrypted or compared; the shared variable entries mean environment isolation is not established. Preview builds can execute migrations with those variables. The repository contains no CI workflow.
+- **Deployment:** Vercel project `video-hub` builds `main` using `npm run db:migrate && npm run build`. The most recent production deployment was READY and promoted to `https://veltrio-new.vercel.app`. Build configuration advertises database variables for production, preview and development together. Values were not decrypted or compared; the shared variable entries mean environment isolation is not established. Preview builds can execute migrations with those variables. Checks now run in CI at `.github/workflows/checks.yml`.
 
 ## Prioritized findings
 
@@ -17,7 +17,7 @@ Severity denotes launch impact, not a claim that every risk was exploited.
 
 ### Critical
 
-1. **Public creator upload and adaptive video pipeline missing.** Creator storage deliberately refuses Vercel; files cannot reliably pass through its ephemeral filesystem. No asynchronous processing, authenticated provider webhook, HLS/DASH, rendition records or recovery. 4K and large-file acceptance are unverified. `src/lib/creator-storage.ts`, `src/app/api/creator/uploads`, `src/components/VideoPlayer.tsx`.
+1. **Resolved by scope change.** An authenticated provider webhook, HLS playback, signed tokens and rendition records now exist for studio uploads, and public creator upload was removed from the product rather than half-built: `/api/creator/*` and `/api/mux/uploads*` return `410 Gone`, and `/studio` redirects to My List. Real 1080p/4K playback against a configured Mux environment is still unverified. `src/lib/mux-stream.ts`, `src/app/api/mux/webhook/route.ts`, `src/lib/viewer-uploads.ts`.
 2. **Preview/development database isolation is unproven.** Vercel targets the same database-variable entries at all three environments and runs migrations in every build. Development or PR code can alter an existing live schema or data. Use separate Neon branches/projects and separate credentials for preview and development before testing or enabling preview migrations. Never infer isolation from a successful build. `scripts/db-migrate.ts`, Vercel build command.
 
 ### High
@@ -25,7 +25,7 @@ Severity denotes launch impact, not a claim that every risk was exploited.
 3. **Pre-publication moderation and abuse protection are insufficient for open creator signup.** Creator endpoints can set `published` immediately with a rights checkbox; there is no processing/moderation approval gate, per-user quota, suspension/appeal or audit trail. Keep public creator uploads closed until a real workflow exists. `src/app/api/creator/videos`.
 4. **Object privacy is not guaranteed.** Admin Blob uploads explicitly use public URLs. Drafts can be accessed by anyone possessing the object URL even if the media proxy checks authorization. Use private object storage or a provider with signed playback; do not claim draft secrecy for public Blob. `src/lib/upload-client.ts`, `src/app/api/media/[id]/route.ts`.
 5. **Authorization model is incomplete.** Admin is a single separate account, not the requested super-admin/admin/moderator RBAC. No user-management, account suspension, creator verification, or admin action audit logs. Preserve the fixed admin model until a careful additive migration and authorization rollout is designed. `src/lib/admin-auth.ts`.
-6. **Engagement and traffic metrics are vulnerable to manipulation.** Views/likes rely on browser cookies; clients can delete cookies, views are not throttled, and playback/page events are client-submitted. They are estimates, not bot-resistant or authoritative. Likes cannot be unliked. `src/lib/video-counters.ts`, `src/app/api/analytics`, `src/app/api/videos/[slug]/event`.
+6. **Engagement and traffic metrics are vulnerable to manipulation.** Views/likes rely on browser cookies; clients can delete cookies, views are not throttled, and playback/page events are client-submitted. They are estimates, not bot-resistant or authoritative. Likes cannot be unliked. Rate-limit buckets are now per-scope and released on success, so ordinary use no longer trips them. `src/lib/video-counters.ts`, `src/app/api/analytics`, `src/app/api/videos/[slug]/event`.
 7. **Missing operational controls.** No repository CI, verified backup/restore procedure, configured error-monitoring integration, processing-cost/bandwidth telemetry, or spending alerts were found. Actual provider settings, backups and alarms require owner verification.
 8. **Production identity/credential exposure risk.** A database credential was previously shared in conversation; rotate it at Neon and update Vercel's direct and pooled secrets if this has not already been done. Do not paste secrets into issues or chat. Secret values were not read during this audit.
 
@@ -46,16 +46,16 @@ Severity denotes launch impact, not a claim that every risk was exploited.
 
 ## Feature evidence and test coverage
 
-| Area | Source evidence | Audit result |
-| --- | --- | --- |
-| Public discovery | Published uploads only; real-data empty/unavailable states; category/search catalog pagination | Source reviewed; no real populated catalog exercised |
-| Auth and settings | Neon route proxy, separate admin session and forms | Browser tests mock Neon; live registration/login/reset not verified |
-| Upload | Admin local and Blob paths; creator local-only | Source reviewed; real storage/large-file/4K not exercised |
-| Playback | Native video, range proxy, local progress, speed, PiP and shortcuts | No real media, codecs, slow network or adaptive streaming verified |
-| Social/moderation | Browser-local saves/follows, one-way cookie likes, guest comments/reports, admin inbox | Source reviewed; no real account-based engagement/permissions E2E |
-| Schema | Six migration files and strict snapshot audit; production deployment previously logged schema up to date | No production data read or modified in this audit; schema correctness does not establish backup or data integrity |
-| Responsive | Existing browser checks run mobile, tablet and desktop sizes | Auth uses mocked Neon and a local server with unavailable test DB; not a complete device/accessibility audit |
-| Build/tests | Clean install, typecheck, production build with dummy configuration, lint and five unit scripts pass | Three existing lint warnings; 20 lower-severity dependency audit findings |
+| Area              | Source evidence                                                                                          | Audit result                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Public discovery  | Published uploads only; real-data empty/unavailable states; category/search catalog pagination           | Source reviewed; no real populated catalog exercised                                                              |
+| Auth and settings | Neon route proxy, separate admin session and forms                                                       | Browser tests mock Neon; live registration/login/reset not verified                                               |
+| Upload            | Admin local and Blob paths; creator local-only                                                           | Source reviewed; real storage/large-file/4K not exercised                                                         |
+| Playback          | Native video, range proxy, local progress, speed, PiP and shortcuts                                      | No real media, codecs, slow network or adaptive streaming verified                                                |
+| Social/moderation | Browser-local saves/follows, one-way cookie likes, guest comments/reports, admin inbox                   | Source reviewed; no real account-based engagement/permissions E2E                                                 |
+| Schema            | Six migration files and strict snapshot audit; production deployment previously logged schema up to date | No production data read or modified in this audit; schema correctness does not establish backup or data integrity |
+| Responsive        | Existing browser checks run mobile, tablet and desktop sizes                                             | Auth uses mocked Neon and a local server with unavailable test DB; not a complete device/accessibility audit      |
+| Build/tests       | Clean install, typecheck, production build with dummy configuration, lint and five unit scripts pass     | Three existing lint warnings; 20 lower-severity dependency audit findings                                         |
 
 The previous deployment's successful database migration/audit is evidence for that deployment, not permission to use production data for new development. No production mutations were made in this audit.
 

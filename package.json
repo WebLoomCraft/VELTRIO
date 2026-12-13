@@ -7,12 +7,21 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:unit": "tsx tests/account-errors.test.ts && tsx tests/auth-proxy.test.ts && tsx tests/creator-storage.test.ts && tsx tests/migration-policy.test.ts && tsx tests/mux-server.test.ts && tsx tests/related-videos.test.ts && tsx tests/schema-audit.test.ts && tsx tests/video-ad.test.ts",
+    "test:unit": "tsx --env-file=.env.test --test tests/*.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/db/seed.ts",
-    "storage:cleanup": "tsx scripts/cleanup-uploads.ts"
+    "storage:cleanup": "tsx scripts/cleanup-uploads.ts",
+    "test:e2e": "tsx scripts/verify-upload.ts",
+    "verify:themes": "node scripts/verify-themes.mjs",
+    "verify:public": "node scripts/verify-public-navigation.mjs",
+    "verify:account": "node scripts/verify-account-ui.mjs",
+    "verify:auth-door": "node scripts/verify-auth-door.mjs",
+    "verify:embedded": "node scripts/verify-embedded.mjs",
+    "verify:browser": "node scripts/verify-browser.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@fontsource/manrope": "^5.3.0",
@@ -21,7 +30,6 @@
     "@mux/ts": "^16.0.0",
     "@mux/upchunk": "^3.5.0",
     "@neondatabase/auth": "^0.7.0-beta",
-    "@playwright/test": "^1.64.1",
     "@vercel/blob": "^2.8.2",
     "dotenv": "17.3.1",
     "drizzle-orm": "0.45.2",
@@ -33,6 +41,7 @@
     "tsx": "^4.23.15"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
     "@types/pg": "8.18.0",
@@ -42,6 +51,7 @@
     "eslint": "9.39.4",
     "eslint-config-next": "^16.4.5",
     "postcss": "8.5.32",
+    "prettier": "^3.4.2",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3"
   },
@@ -50,5 +60,8 @@
     "@neondatabase/auth": {
       "better-auth": "1.7.17"
     }
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }

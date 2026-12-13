@@ -33,23 +33,23 @@ There is one fixed admin account, `alimukhtar@veltrio.com` (hardcoded in `src/li
 
 ## Environment variables
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `DATABASE_URL` | yes | Direct PostgreSQL connection string. Used by Drizzle schema commands. |
-| `DATABASE_URL_POOLED` | recommended | Pooled runtime connection string. Used by the app when present; recommended for Neon on Vercel. |
-| `ALLOW_PREVIEW_DB_MIGRATIONS` | no | Set to `true` for Vercel **preview only** after assigning a separate preview database; otherwise preview builds skip automatic migrations. This does not isolate runtime database access. |
-| `NEON_AUTH_BASE_URL` | for accounts | Neon Auth base URL from the Neon console. Enable email/password sign-in and configure verification and trusted origins there. |
-| `NEON_AUTH_COOKIE_SECRET` | for accounts | Random secret of at least 32 characters used to sign Neon Auth cookies. Keep it private and stable across deployments. |
-| `ADMIN_INITIAL_PASSWORD` | first run | Initial password (12+ characters) used to create the fixed admin account (`alimukhtar@veltrio.com`). |
-| `ADMIN_RECOVERY_CODE` | recommended | One-time recovery code for password reset. Cleared after use. |
-| `STORAGE_PROVIDER` | no | `local` (default) or `vercel_blob`. Blob mode requires `BLOB_READ_WRITE_TOKEN`. |
-| `UPLOAD_DIR` | local mode | Persistent directory for uploaded media (default `.data/uploads`). |
-| `UPLOAD_STORAGE_GB` | no | Storage quota in GB (default `10`). Applies to both providers. |
-| `BLOB_READ_WRITE_TOKEN` | Blob mode | Vercel Blob read-write token. Keep it server-side; never expose it as a public variable. |
-| `UPLOAD_CLEANUP_AGE_HOURS` | no | Age for abandoned local chunk cleanup (default `24`). |
-| `NEXT_PUBLIC_SITE_URL` | production | Canonical site URL, used for metadata and the sitemap. |
-| `VIDEO_PREROLL_PATH` | no | Root-relative path to a licensed MP4/WebM deployed under `public/` (for example `/sponsors/promo.mp4`). Blank disables pre-roll. |
-| `NEXT_PUBLIC_ADSENSE_CLIENT` | no | Legacy publisher ID used only to generate `/ads.txt`; it does not enable ads. |
+| Variable                      | Required     | Description                                                                                                                                                                               |
+| ----------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                | yes          | Direct PostgreSQL connection string. Used by Drizzle schema commands.                                                                                                                     |
+| `DATABASE_URL_POOLED`         | recommended  | Pooled runtime connection string. Used by the app when present; recommended for Neon on Vercel.                                                                                           |
+| `ALLOW_PREVIEW_DB_MIGRATIONS` | no           | Set to `true` for Vercel **preview only** after assigning a separate preview database; otherwise preview builds skip automatic migrations. This does not isolate runtime database access. |
+| `NEON_AUTH_BASE_URL`          | for accounts | Neon Auth base URL from the Neon console. Enable email/password sign-in and configure verification and trusted origins there.                                                             |
+| `NEON_AUTH_COOKIE_SECRET`     | for accounts | Random secret of at least 32 characters used to sign Neon Auth cookies. Keep it private and stable across deployments.                                                                    |
+| `ADMIN_INITIAL_PASSWORD`      | first run    | Initial password (12+ characters) used to create the fixed admin account (`alimukhtar@veltrio.com`).                                                                                      |
+| `ADMIN_RECOVERY_CODE`         | recommended  | One-time recovery code for password reset. Cleared after use.                                                                                                                             |
+| `STORAGE_PROVIDER`            | no           | `local` (default) or `vercel_blob`. Blob mode requires `BLOB_READ_WRITE_TOKEN`.                                                                                                           |
+| `UPLOAD_DIR`                  | local mode   | Persistent directory for uploaded media (default `.data/uploads`).                                                                                                                        |
+| `UPLOAD_STORAGE_GB`           | no           | Storage quota in GB (default `10`). Applies to both providers.                                                                                                                            |
+| `BLOB_READ_WRITE_TOKEN`       | Blob mode    | Vercel Blob read-write token. Keep it server-side; never expose it as a public variable.                                                                                                  |
+| `UPLOAD_CLEANUP_AGE_HOURS`    | no           | Age for abandoned local chunk cleanup (default `24`).                                                                                                                                     |
+| `NEXT_PUBLIC_SITE_URL`        | production   | Canonical site URL, used for metadata and the sitemap.                                                                                                                                    |
+| `VIDEO_PREROLL_PATH`          | no           | Root-relative path to a licensed MP4/WebM deployed under `public/` (for example `/sponsors/promo.mp4`). Blank disables pre-roll.                                                          |
+| `NEXT_PUBLIC_ADSENSE_CLIENT`  | no           | Legacy publisher ID used only to generate `/ads.txt`; it does not enable ads.                                                                                                             |
 
 See `.env.example` for the full list. Apply migrations before enabling admin uploads or analytics. Public viewers cannot upload. Only the admin studio publishes titles. User signup, playback, and signed-in watch history must be tested against your configured Neon Auth instance and PostgreSQL database before deployment.
 
@@ -73,7 +73,7 @@ For quick local iteration you can still use `npm run db:push` (`drizzle-kit push
 
 ## Uploads and storage
 
-The upload UI selects the configured provider. In the default `local` mode, media is written to `UPLOAD_DIR` and served through `/api/media/[id]` with `206 Partial Content` range support. **Set `UPLOAD_DIR` to a persistent volume before deploying local mode** — serverless filesystems are ephemeral and uploaded videos will be lost on redeploy. The `storage:cleanup` job removes abandoned local upload chunks.
+The upload UI selects the configured provider. In the default `local` mode, media is written to `UPLOAD_DIR` and served through `/api/media/[id]` with `206 Partial Content` range support. **Set `UPLOAD_DIR` to a persistent volume before deploying local mode** — serverless filesystems are ephemeral and uploaded videos will be lost on redeploy. The `storage:cleanup` job removes abandoned local upload chunks, prunes expired rate-limit buckets, releases stale streaming sessions and trims aged analytics rows.
 
 For Vercel or other ephemeral deployments, configure durable object storage instead:
 
@@ -105,16 +105,16 @@ The [platform audit and roadmap](docs/PLATFORM_AUDIT_AND_ROADMAP.md) records ver
 
 Publisher uploads stream through Mux from the admin studio, so the app needs no writable disk in production. Set `MUX_ENABLED=true` with `MUX_TOKEN_ID` + `MUX_TOKEN_SECRET` from a Mux environment; the admin browser then uploads straight to Mux over a resumable connection, and portrait, thumbnail and playback URLs are served from Veltrio routes. Public `/api/mux/uploads` and `/api/creator/*` routes refuse viewer uploads.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | yes | Mux API access token. |
-| `MUX_ENABLED` | yes | Must be `true`; `false` hides streaming and falls back to the legacy local uploader. |
-| `MUX_CORS_ORIGIN` | yes in production | Exact public origin allowed to create uploads. |
-| `MUX_MAX_RESOLUTION` | no | Rendition cap, default `1080p` (`2160p` permits 4K). |
-| `MUX_WEBHOOK_SECRET` | no | Verifies `/api/mux/webhook` for instant asset-state updates; polling covers it otherwise. |
-| `MUX_PLAYBACK_SIGNING_KEY_ID`, `MUX_PLAYBACK_PRIVATE_KEY` | no | Enables signed, expiring playback tokens instead of public playback IDs. |
+| Variable                                                  | Required          | Purpose                                                                                   |
+| --------------------------------------------------------- | ----------------- | ----------------------------------------------------------------------------------------- |
+| `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`                        | yes               | Mux API access token.                                                                     |
+| `MUX_ENABLED`                                             | yes               | Must be `true`; `false` hides streaming and falls back to the legacy local uploader.      |
+| `MUX_CORS_ORIGIN`                                         | yes in production | Exact public origin allowed to create uploads.                                            |
+| `MUX_MAX_RESOLUTION`                                      | no                | Rendition cap, default `1080p` (`2160p` permits 4K).                                      |
+| `MUX_WEBHOOK_SECRET`                                      | no                | Verifies `/api/mux/webhook` for instant asset-state updates; polling covers it otherwise. |
+| `MUX_PLAYBACK_SIGNING_KEY_ID`, `MUX_PLAYBACK_PRIVATE_KEY` | no                | Enables signed, expiring playback tokens instead of public playback IDs.                  |
 
-`/api/stream/status` reports whether a deployment is streaming-enabled without exposing credentials. `npm run storage:cleanup` also cancels abandoned streaming sessions so stale uploads never become billable assets. A [GitHub Actions workflow template](docs/github-actions-checks.yml) is provided for static checks, unit tests, a dependency audit and a build against dummy configuration. It is not active until installed in `.github/workflows/` by an account with workflow permission, and it would not verify live auth, media uploads, playback or deployed services.
+`/api/stream/status` reports whether a deployment is streaming-enabled without exposing credentials. `npm run storage:cleanup` also cancels abandoned streaming sessions so stale uploads never become billable assets, and deleting a video now deletes its Mux asset and releases the quota that upload was holding. CI runs on every push and pull request (`.github/workflows/checks.yml`): typecheck, lint, unit tests, a dependency audit and a build against dummy configuration. It cannot verify live auth, media uploads, playback or deployed services — that requires the browser suites described below.
 
 ## Scripts
 
@@ -125,11 +125,16 @@ npm run start       # production server
 npm run lint        # ESLint
 npm run typecheck   # TypeScript, no emit
 npm run test:unit   # run the repository's unit tests
+npm run test:e2e    # run the local integration suite (needs a running server)
+npm run verify:themes / verify:public / verify:account / verify:auth-door / verify:embedded / verify:browser
+                    # browser suites; each needs a running server (TEST_BASE_URL)
+npm run format      # apply Prettier
+npm run format:check # verify formatting in CI
 npm run db:generate # generate a SQL migration from schema changes
 npm run db:migrate  # apply pending migrations (idempotent)
 npm run db:push     # diff schema straight into the database (local iteration)
 npm run db:seed     # insert the default categories
-npm run storage:cleanup # remove abandoned local upload chunks
+npm run storage:cleanup # abandoned uploads, rate-limit buckets, streaming sessions, aged analytics
 ```
 
 On Vercel, set the **Build Command** to `npm run db:migrate && npm run build` so the production database schema is applied automatically on every deploy.

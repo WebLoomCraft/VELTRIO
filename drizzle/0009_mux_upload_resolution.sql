@@ -1,0 +1,1 @@
+ALTER TABLE "mux_uploads" ADD COLUMN "max_resolution" varchar(10);
