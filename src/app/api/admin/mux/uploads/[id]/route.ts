@@ -16,7 +16,9 @@ export async function GET(_request: Request, { params }: Context) {
     const row = await ownedMuxUpload((await params).id, adminStreamOwner(admin.id));
     const synced = await syncMuxUpload(row);
     return NextResponse.json(muxUploadView(synced), { headers: { "Cache-Control": "no-store" } });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }
 
 export async function DELETE(request: Request, { params }: Context) {
@@ -27,5 +29,7 @@ export async function DELETE(request: Request, { params }: Context) {
     if (row.videoId) throw new HttpError(409, "This upload is already part of a video.");
     await db.update(muxUploads).set({ status: "cancelled", updatedAt: new Date() }).where(eq(muxUploads.id, row.id));
     return NextResponse.json({ ok: true });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }

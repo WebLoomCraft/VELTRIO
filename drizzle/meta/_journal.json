@@ -64,6 +64,20 @@
       "when": 1793978000000,
       "tag": "0008_account_list",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797174378599,
+      "tag": "0009_mux_upload_resolution",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797174394324,
+      "tag": "0010_comment_moderation",
+      "breakpoints": true
     }
   ]
 }

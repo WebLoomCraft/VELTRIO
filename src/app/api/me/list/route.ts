@@ -6,7 +6,11 @@ import { addSavedSlugs, listSavedSlugs, removeSavedSlug } from "@/lib/saved-titl
 export const dynamic = "force-dynamic";
 
 async function viewerId() {
-  try { return (await userAuth().getSession()).data?.user?.id || undefined; } catch { return undefined; }
+  try {
+    return (await userAuth().getSession()).data?.user?.id || undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function privateJson(body: { stored: boolean; userId?: string; slugs: string[] }) {
@@ -18,7 +22,9 @@ export async function GET() {
     const userId = await viewerId();
     if (!userId) return privateJson({ stored: false, slugs: [] });
     return privateJson({ stored: true, userId, slugs: await listSavedSlugs(userId) });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }
 
 // Merge this browser's list, or save and remove one title. Signed-out calls no-op.
@@ -29,11 +35,16 @@ export async function POST(request: Request) {
     if (!userId) return privateJson({ stored: false, slugs: [] });
     const body = await jsonBody(request);
     if (Array.isArray(body.merge)) {
-      await addSavedSlugs(userId, body.merge.filter((slug): slug is string => typeof slug === "string"));
+      await addSavedSlugs(
+        userId,
+        body.merge.filter((slug): slug is string => typeof slug === "string"),
+      );
     } else if (typeof body.slug === "string") {
       if (body.saved === false) await removeSavedSlug(userId, body.slug);
       else await addSavedSlugs(userId, [body.slug]);
     }
     return privateJson({ stored: true, userId, slugs: await listSavedSlugs(userId) });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }

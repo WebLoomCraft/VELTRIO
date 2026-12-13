@@ -11,5 +11,17 @@ export default function CreatorFollowButton({ slug }: { slug: string }) {
     setError("");
     if (!writeLocalStorage(key, followed ? null : "1")) setError("Browser storage is disabled.");
   }
-  return <div className="flex flex-wrap items-center gap-3"><button type="button" onClick={toggle} className="vh-button secondary small" aria-pressed={followed}>{followed ? <Check size={13} /> : <Plus size={13} />}{followed ? "Following" : "Follow creator"}</button>{error && <span className="text-[10px] text-amber-300" role="status">{error}</span>}</div>;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" onClick={toggle} className="vh-button secondary small" aria-pressed={followed}>
+        {followed ? <Check size={13} /> : <Plus size={13} />}
+        {followed ? "Following" : "Follow creator"}
+      </button>
+      {error && (
+        <span className="text-[10px] text-amber-300" role="status">
+          {error}
+        </span>
+      )}
+    </div>
+  );
 }

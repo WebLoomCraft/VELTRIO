@@ -3,21 +3,52 @@ import assert from "node:assert/strict";
 import { chromium, expect } from "@playwright/test";
 
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
-const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--no-sandbox"],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 let signedIn = false;
 let name = "Test Viewer";
-const user = () => ({ id: "user-1", name, email: "viewer@example.invalid", emailVerified: true, image: null, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-const session = () => ({ id: "session-1", userId: "user-1", token: "test-token", expiresAt: new Date(Date.now() + 3600000).toISOString(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
-await context.addInitScript(() => { localStorage.setItem("veltrio-intro-enabled", "false"); });
-await context.route("**/api/auth/**", async route => {
+const user = () => ({
+  id: "user-1",
+  name,
+  email: "viewer@example.invalid",
+  emailVerified: true,
+  image: null,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+});
+const session = () => ({
+  id: "session-1",
+  userId: "user-1",
+  token: "test-token",
+  expiresAt: new Date(Date.now() + 3600000).toISOString(),
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+});
+await context.addInitScript(() => {
+  localStorage.setItem("veltrio-intro-enabled", "false");
+});
+await context.route("**/api/auth/**", async (route) => {
   const path = new URL(route.request().url()).pathname;
-  if (path.endsWith("/get-session")) return route.fulfill({ json: signedIn ? { user: user(), session: session() } : null });
-  if (path.endsWith("/sign-in/email")) { signedIn = true; return route.fulfill({ json: { user: user(), session: session(), token: "test-token" } }); }
-  if (path.endsWith("/update-user")) { name = route.request().postDataJSON().name; return route.fulfill({ json: { status: true } }); }
+  if (path.endsWith("/get-session"))
+    return route.fulfill({ json: signedIn ? { user: user(), session: session() } : null });
+  if (path.endsWith("/sign-in/email")) {
+    signedIn = true;
+    return route.fulfill({ json: { user: user(), session: session(), token: "test-token" } });
+  }
+  if (path.endsWith("/update-user")) {
+    name = route.request().postDataJSON().name;
+    return route.fulfill({ json: { status: true } });
+  }
   if (path.endsWith("/change-password")) return route.fulfill({ json: { user: user(), token: "test-token" } });
-  if (path.endsWith("/sign-out")) { signedIn = false; return route.fulfill({ json: { success: true } }); }
+  if (path.endsWith("/sign-out")) {
+    signedIn = false;
+    return route.fulfill({ json: { success: true } });
+  }
   return route.fulfill({ status: 404, json: { message: "Not mocked" } });
 });
 try {
@@ -58,9 +89,16 @@ try {
   await page.getByLabel("Confirm new password").fill("new-password");
   await page.getByRole("button", { name: "Change password" }).click();
   await page.getByText("Password changed.").waitFor();
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Mobile layout should not overflow");
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    "Mobile layout should not overflow",
+  );
   await page.getByRole("button", { name: "Open profile menu" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(() => signedIn).toBe(false);
-  console.log("PASS: profile menu, account settings, password update, signup switch, sign-in, sign-out, cookie and browser preferences (mock Neon Auth).");
-} finally { await browser.close(); }
+  console.log(
+    "PASS: profile menu, account settings, password update, signup switch, sign-in, sign-out, cookie and browser preferences (mock Neon Auth).",
+  );
+} finally {
+  await browser.close();
+}

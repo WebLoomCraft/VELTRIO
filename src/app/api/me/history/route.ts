@@ -12,8 +12,14 @@ export async function DELETE(request: Request) {
   try {
     assertSameOrigin(request);
     let userId: string | undefined;
-    try { userId = (await userAuth().getSession()).data?.user?.id || undefined; } catch { userId = undefined; }
+    try {
+      userId = (await userAuth().getSession()).data?.user?.id || undefined;
+    } catch {
+      userId = undefined;
+    }
     if (userId) await db.delete(watchProgress).where(eq(watchProgress.userId, userId));
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }

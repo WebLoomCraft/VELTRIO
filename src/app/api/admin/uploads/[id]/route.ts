@@ -15,10 +15,19 @@ export async function GET(_request: Request, { params }: Context) {
   try {
     const admin = await requireAdmin();
     const { id } = await params;
-    const [asset] = await db.select().from(mediaAssets).where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id))).limit(1);
+    const [asset] = await db
+      .select()
+      .from(mediaAssets)
+      .where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id)))
+      .limit(1);
     if (!asset) throw new HttpError(404, "Upload not found.");
-    return NextResponse.json({ id, received: asset.received, size: asset.size, status: asset.status }, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) { return apiError(error); }
+    return NextResponse.json(
+      { id, received: asset.received, size: asset.size, status: asset.status },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    return apiError(error);
+  }
 }
 
 export async function PUT(request: Request, { params }: Context) {
@@ -31,7 +40,11 @@ export async function PUT(request: Request, { params }: Context) {
     const chunk = await readBounded(request, CHUNK_SIZE);
     if (!chunk.length) throw new HttpError(400, "Empty chunk.");
     const received = await db.transaction(async (tx) => {
-      const [asset] = await tx.select().from(mediaAssets).where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id))).for("update");
+      const [asset] = await tx
+        .select()
+        .from(mediaAssets)
+        .where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id)))
+        .for("update");
       if (!asset) throw new HttpError(404, "Upload not found.");
       if (asset.status !== "uploading") throw new HttpError(409, "Upload is already complete.");
       if (asset.received !== offset) throw new HttpError(409, `Resume from byte ${asset.received}.`);
@@ -44,12 +57,19 @@ export async function PUT(request: Request, { params }: Context) {
           if (!result.bytesWritten) throw new Error("Disk write failed");
           written += result.bytesWritten;
         }
-      } finally { await handle.close(); }
-      await tx.update(mediaAssets).set({ received: offset + chunk.length }).where(eq(mediaAssets.id, id));
+      } finally {
+        await handle.close();
+      }
+      await tx
+        .update(mediaAssets)
+        .set({ received: offset + chunk.length })
+        .where(eq(mediaAssets.id, id));
       return offset + chunk.length;
     });
     return NextResponse.json({ received });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }
 
 export async function POST(request: Request, { params }: Context) {
@@ -58,22 +78,31 @@ export async function POST(request: Request, { params }: Context) {
     const admin = await requireAdmin();
     const { id } = await params;
     await db.transaction(async (tx) => {
-      const [asset] = await tx.select().from(mediaAssets).where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id))).for("update");
+      const [asset] = await tx
+        .select()
+        .from(mediaAssets)
+        .where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id)))
+        .for("update");
       if (!asset) throw new HttpError(404, "Upload not found.");
       if (asset.status === "ready") return;
       if (asset.received !== asset.size) throw new HttpError(409, "Upload is incomplete. Resume before finishing.");
       const partial = assetPath(`${id}.part`);
       const finalPath = assetPath(asset.storageKey);
-      const partialInfo = await stat(partial).catch((error: NodeJS.ErrnoException) => { if (error.code === "ENOENT") return null; throw error; });
+      const partialInfo = await stat(partial).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return null;
+        throw error;
+      });
       // An interrupted DB commit can leave an already-renamed file. Finalization remains retryable.
-      const info = partialInfo || await stat(finalPath);
+      const info = partialInfo || (await stat(finalPath));
       if (info.size !== asset.size) throw new HttpError(409, "Stored file size does not match the completed upload.");
       await verifySignature(partialInfo ? partial : finalPath, asset.mimeType);
       if (partialInfo) await rename(partial, finalPath);
       await tx.update(mediaAssets).set({ status: "ready" }).where(eq(mediaAssets.id, id));
     });
     return NextResponse.json({ id, url: `/api/media/${id}`, status: "ready" });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }
 
 export async function DELETE(request: Request, { params }: Context) {
@@ -81,13 +110,23 @@ export async function DELETE(request: Request, { params }: Context) {
     assertSameOrigin(request);
     const admin = await requireAdmin();
     const { id } = await params;
-    const [asset] = await db.select().from(mediaAssets).where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id))).limit(1);
+    const [asset] = await db
+      .select()
+      .from(mediaAssets)
+      .where(and(eq(mediaAssets.id, id), eq(mediaAssets.adminId, admin.id)))
+      .limit(1);
     if (!asset) return NextResponse.json({ ok: true });
-    const [used] = await db.select({ id: videos.id }).from(videos).where(and(ne(videos.status, "deleted"), or(eq(videos.mediaAssetId, id), eq(videos.thumbnailAssetId, id)))).limit(1);
+    const [used] = await db
+      .select({ id: videos.id })
+      .from(videos)
+      .where(and(ne(videos.status, "deleted"), or(eq(videos.mediaAssetId, id), eq(videos.thumbnailAssetId, id))))
+      .limit(1);
     if (used) throw new HttpError(409, "This file is attached to a video. Delete the video first.");
     await removeAssetFile(`${id}.part`).catch(() => {});
     await removeStoredAsset(asset);
     await db.delete(mediaAssets).where(eq(mediaAssets.id, id));
     return NextResponse.json({ ok: true });
-  } catch (error) { return apiError(error); }
+  } catch (error) {
+    return apiError(error);
+  }
 }

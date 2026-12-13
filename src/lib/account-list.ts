@@ -15,17 +15,25 @@ export function postSavedTitle(slug: string, saved: boolean) {
 // Pull My List onto this browser. A different account never inherits the previous list.
 export async function syncAccountList() {
   let before: string | null = null;
-  try { before = localStorage.getItem(SAVED_KEY); } catch { return; }
+  try {
+    before = localStorage.getItem(SAVED_KEY);
+  } catch {
+    return;
+  }
   const response = await fetch("/api/me/list");
   if (!response.ok) return;
   const data = await response.json();
   if (!data?.stored || typeof data.userId !== "string" || !Array.isArray(data.slugs)) return;
   let slugs = data.slugs.filter((slug: unknown): slug is string => typeof slug === "string");
   let owner: string | null = null;
-  try { owner = localStorage.getItem(OWNER_KEY); } catch { return; }
+  try {
+    owner = localStorage.getItem(OWNER_KEY);
+  } catch {
+    return;
+  }
   if (!owner || owner === data.userId) {
     const local = parseSavedSlugs(before);
-    const missing = local.filter(slug => !slugs.includes(slug));
+    const missing = local.filter((slug) => !slugs.includes(slug));
     if (missing.length) {
       const merge = await fetch("/api/me/list", {
         method: "POST",
@@ -34,12 +42,17 @@ export async function syncAccountList() {
       });
       if (merge.ok) {
         const merged = await merge.json();
-        if (Array.isArray(merged.slugs)) slugs = merged.slugs.filter((slug: unknown): slug is string => typeof slug === "string");
+        if (Array.isArray(merged.slugs))
+          slugs = merged.slugs.filter((slug: unknown): slug is string => typeof slug === "string");
       }
     }
   }
   let current: string | null = null;
-  try { current = localStorage.getItem(SAVED_KEY); } catch { return; }
+  try {
+    current = localStorage.getItem(SAVED_KEY);
+  } catch {
+    return;
+  }
   if (current !== before) return;
   writeLocalStorage(SAVED_KEY, JSON.stringify(slugs));
   writeLocalStorage(OWNER_KEY, data.userId);

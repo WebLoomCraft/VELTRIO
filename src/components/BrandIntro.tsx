@@ -4,15 +4,25 @@ import { BRAND_NAME, BRAND_TAGLINE_UPPER } from "@/lib/brand";
 import { BrandMark } from "./Brand";
 
 export function BrandLoading({ fullscreen = false }: { fullscreen?: boolean }) {
-  return <div className={fullscreen ? "brand-loading fullscreen" : "brand-loading"} role="status" aria-label={`Loading ${BRAND_NAME}`}>
-    <div className="brand-halo" />
-    <div className="brand-loading-inner">
-      <div className="brand-orbit-stage"><BrandMark className="intro-mark" /></div>
-      <div className="intro-wordmark">{BRAND_NAME}</div>
-      <p>{BRAND_TAGLINE_UPPER}</p>
-      <div className="intro-progress"><span /></div>
+  return (
+    <div
+      className={fullscreen ? "brand-loading fullscreen" : "brand-loading"}
+      role="status"
+      aria-label={`Loading ${BRAND_NAME}`}
+    >
+      <div className="brand-halo" />
+      <div className="brand-loading-inner">
+        <div className="brand-orbit-stage">
+          <BrandMark className="intro-mark" />
+        </div>
+        <div className="intro-wordmark">{BRAND_NAME}</div>
+        <p>{BRAND_TAGLINE_UPPER}</p>
+        <div className="intro-progress">
+          <span />
+        </div>
+      </div>
     </div>
-  </div>;
+  );
 }
 
 export default function BrandIntro() {
@@ -32,8 +42,18 @@ export default function BrandIntro() {
       }
     } catch {}
     window.addEventListener("veltrio:replay-intro", play);
-    return () => { clearTimeout(timer); window.removeEventListener("veltrio:replay-intro", play); };
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("veltrio:replay-intro", play);
+    };
   }, []);
   if (!visible) return null;
-  return <div className="intro-overlay"><BrandLoading fullscreen /><button className="intro-skip" onClick={() => setVisible(false)}>Skip intro ↗</button></div>;
+  return (
+    <div className="intro-overlay">
+      <BrandLoading fullscreen />
+      <button className="intro-skip" onClick={() => setVisible(false)}>
+        Skip intro ↗
+      </button>
+    </div>
+  );
 }
